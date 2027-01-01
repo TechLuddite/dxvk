@@ -1120,7 +1120,12 @@ namespace dxvk::hud {
         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     } else {
       // Ensure we can update the buffer without overriding live data
-      auto allocation = m_dataBuffer->assignStorage(m_dataBuffer->allocateStorage());
+      auto storage = m_dataBuffer->allocateStorage();
+
+      if (!storage)
+        throw DxvkError("HUD: Failed to allocate memory data buffer", DxvkErrorCode::OutOfMemory);
+
+      auto allocation = m_dataBuffer->assignStorage(std::move(storage));
       ctx->track(std::move(allocation));
     }
 

@@ -159,7 +159,12 @@ namespace dxvk::hud {
       m_textBufferView = m_textBuffer->createView(textViewInfo);
     } else {
       // Discard and invalidate buffer so we can safely update it
-      auto storage = m_textBuffer->assignStorage(Rc<DxvkResourceAllocation>(m_textBuffer->allocateStorage()));
+      auto newStorage = m_textBuffer->allocateStorage();
+
+      if (!newStorage)
+        throw DxvkError("HUD: Failed to allocate text buffer", DxvkErrorCode::OutOfMemory);
+
+      auto storage = m_textBuffer->assignStorage(std::move(newStorage));
       ctx->track(std::move(storage));
     }
 

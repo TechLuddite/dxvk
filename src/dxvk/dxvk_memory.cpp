@@ -1111,10 +1111,13 @@ namespace dxvk {
       &createInfo, nullptr, &buffer);
 
     if (vr != VK_SUCCESS) {
+      auto code = (vr == VK_ERROR_OUT_OF_HOST_MEMORY || vr == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+        ? DxvkErrorCode::OutOfMemory : DxvkErrorCode::Generic;
+
       throw DxvkError(str::format("Failed to create buffer: ", vr,
         "\n  size:    ", createInfo.size,
         "\n  usage:   ", std::hex, createInfo.usage,
-        "\n  flags:   ", createInfo.flags));
+        "\n  flags:   ", createInfo.flags), code);
     }
 
     if (!(createInfo.flags & VK_BUFFER_CREATE_SPARSE_BINDING_BIT)) {
@@ -1151,7 +1154,9 @@ namespace dxvk {
         fallbackInfo.properties &= ~VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
         allocation = allocateMemory(requirements.memoryRequirements, fallbackInfo);
-        allocation->m_flags.set(DxvkAllocationFlag::Fallback);
+
+        if (allocation)
+          allocation->m_flags.set(DxvkAllocationFlag::Fallback);
       }
 
       if (!allocation && allocationInfo.mode.isClear()) {
@@ -1182,10 +1187,13 @@ namespace dxvk {
         allocation->m_memory, allocation->m_address & DxvkPageAllocator::ChunkAddressMask);
 
       if (vr != VK_SUCCESS) {
+        auto code = (vr == VK_ERROR_OUT_OF_HOST_MEMORY || vr == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+          ? DxvkErrorCode::OutOfMemory : DxvkErrorCode::Generic;
+
         throw DxvkError(str::format("Failed to bind buffer memory: ", vr,
           "\n  size:    ", createInfo.size,
           "\n  usage:   ", std::hex, createInfo.usage,
-          "\n  flags:   ", createInfo.flags));
+          "\n  flags:   ", createInfo.flags), code);
       }
     }
 
@@ -1207,13 +1215,16 @@ namespace dxvk {
     VkResult vr = vk->vkCreateImage(vk->device(), &createInfo, nullptr, &image);
 
     if (vr != VK_SUCCESS) {
+      auto code = (vr == VK_ERROR_OUT_OF_HOST_MEMORY || vr == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+        ? DxvkErrorCode::OutOfMemory : DxvkErrorCode::Generic;
+
       throw DxvkError(str::format("Failed to create image: ", vr,
         "\n  type:    ", createInfo.imageType,
         "\n  format:  ", createInfo.format,
         "\n  extent:  ", createInfo.extent.width, "x", createInfo.extent.height, "x", createInfo.extent.depth,
         "\n  layers:  ", createInfo.arrayLayers,
         "\n  mips:    ", createInfo.mipLevels,
-        "\n  samples: ", createInfo.samples));
+        "\n  samples: ", createInfo.samples), code);
     }
 
     bool isFallback = false;
@@ -1343,13 +1354,16 @@ namespace dxvk {
         allocation->m_address & DxvkPageAllocator::ChunkAddressMask);
 
       if (vr != VK_SUCCESS) {
+        auto code = (vr == VK_ERROR_OUT_OF_HOST_MEMORY || vr == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+          ? DxvkErrorCode::OutOfMemory : DxvkErrorCode::Generic;
+
         throw DxvkError(str::format("Failed to bind image memory: ", vr,
           "\n  type:    ", createInfo.imageType,
           "\n  format:  ", createInfo.format,
           "\n  extent:  ", createInfo.extent.width, "x", createInfo.extent.height, "x", createInfo.extent.depth,
           "\n  layers:  ", createInfo.arrayLayers,
           "\n  mips:    ", createInfo.mipLevels,
-          "\n  samples: ", createInfo.samples));
+          "\n  samples: ", createInfo.samples), code);
       }
     }
 

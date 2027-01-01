@@ -35,7 +35,12 @@ namespace dxvk {
     size = align(size, m_align);
 
     if (m_offset + size > m_size) {
-      m_cpuSlice = m_cpuBuffer->allocateStorage();
+      auto slice = m_cpuBuffer->allocateStorage();
+
+      if (unlikely(!slice))
+        throw DxvkError("D3D9: Failed to allocate constant buffer slice", DxvkErrorCode::OutOfMemory);
+
+      m_cpuSlice = std::move(slice);
 
       m_device->EmitCs([
         cBinding    = uint32_t(m_kind),
@@ -138,8 +143,14 @@ namespace dxvk {
         cGpuBuffer = m_gpuBuffer,
         cDiscard   = Discard
       ] (DxvkContext* ctx, const StreamCommand* cmd, uint32_t) {
-        if (cDiscard)
-          ctx->invalidateBuffer(cGpuBuffer, cGpuBuffer->allocateStorage());
+        if (cDiscard) {
+          auto slice = cGpuBuffer->allocateStorage();
+
+          if (unlikely(!slice))
+            throw DxvkError("D3D9: Failed to allocate GPU constant buffer slice", DxvkErrorCode::OutOfMemory);
+
+          ctx->invalidateBuffer(cGpuBuffer, std::move(slice));
+        }
 
         ctx->uploadBuffer(cGpuBuffer, cmd->offset, cCpuBuffer, cmd->offset, cmd->size);
       });

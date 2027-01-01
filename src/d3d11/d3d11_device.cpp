@@ -117,7 +117,8 @@ namespace dxvk {
       return S_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
   }
   
@@ -163,7 +164,8 @@ namespace dxvk {
       return S_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
   }
   
@@ -251,7 +253,8 @@ namespace dxvk {
       return S_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
   }
 
@@ -338,7 +341,8 @@ namespace dxvk {
       return S_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
   }
   
@@ -516,7 +520,8 @@ namespace dxvk {
       return S_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
   }
   
@@ -610,7 +615,8 @@ namespace dxvk {
       return S_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
   }
   
@@ -1520,7 +1526,8 @@ namespace dxvk {
         }
         catch (const DxvkError& e) {
           Logger::err(e.message());
-          return E_INVALIDARG;
+          return e.code() == DxvkErrorCode::OutOfMemory
+            ? E_OUTOFMEMORY : E_INVALIDARG;
         }
       }
     }
@@ -1618,7 +1625,8 @@ namespace dxvk {
         }
         catch (const DxvkError& e) {
           Logger::err(e.message());
-          return E_INVALIDARG;
+          return e.code() == DxvkErrorCode::OutOfMemory
+            ? E_OUTOFMEMORY : E_INVALIDARG;
         }
       }
     }
@@ -2624,7 +2632,8 @@ namespace dxvk {
     }
     catch (const DxvkError& e) {
       Logger::err(e.message());
-      return E_INVALIDARG;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? E_OUTOFMEMORY : E_INVALIDARG;
     }
 #else
     Logger::warn("D3D11Device::OpenSharedResourceGeneric: Not supported on this platform.");

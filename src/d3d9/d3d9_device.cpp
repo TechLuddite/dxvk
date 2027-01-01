@@ -879,7 +879,8 @@ namespace dxvk {
     }
     catch (const DxvkError & e) {
       Logger::err(e.message());
-      return D3DERR_INVALIDCALL;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? D3DERR_OUTOFVIDEOMEMORY : D3DERR_INVALIDCALL;
     }
   }
 
@@ -931,7 +932,8 @@ namespace dxvk {
     }
     catch (const DxvkError & e) {
       Logger::err(e.message());
-      return D3DERR_INVALIDCALL;
+      return e.code() == DxvkErrorCode::OutOfMemory
+        ? D3DERR_OUTOFVIDEOMEMORY : D3DERR_INVALIDCALL;
     }
   }
 
@@ -4851,6 +4853,9 @@ namespace dxvk {
     if (unlikely(m_upBufferOffset + alignedSize > UPBufferSize)) {
       auto slice = m_upBuffer->allocateStorage();
 
+      if (unlikely(!slice))
+        throw DxvkError("D3D9: Failed to allocate UP buffer slice", DxvkErrorCode::OutOfMemory);
+
       m_upBufferOffset = 0;
       m_upBufferMapPtr = slice->mapPtr();
 
@@ -5556,6 +5561,10 @@ namespace dxvk {
       // only way to invalidate a buffer is by mapping it.
       Rc<DxvkBuffer> mappingBuffer = pResource->GetBuffer<D3D9_COMMON_BUFFER_TYPE_MAPPING>();
       auto bufferSlice = pResource->DiscardMapSlice();
+
+      if (unlikely(!bufferSlice))
+        return D3DERR_OUTOFVIDEOMEMORY;
+
       data = reinterpret_cast<uint8_t*>(bufferSlice->mapPtr());
 
       EmitCs([

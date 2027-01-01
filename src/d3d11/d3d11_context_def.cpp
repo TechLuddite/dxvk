@@ -282,6 +282,12 @@ namespace dxvk {
     }
 
     auto bufferSlice = pBuffer->AllocSlice(&m_allocationCache);
+
+    if (unlikely(!bufferSlice)) {
+      pMappedResource->pData = nullptr;
+      return E_OUTOFMEMORY;
+    }
+
     pMappedResource->pData        = bufferSlice->mapPtr();
     pMappedResource->RowPitch     = pBuffer->Desc()->ByteWidth;
     pMappedResource->DepthPitch   = pBuffer->Desc()->ByteWidth;
@@ -320,6 +326,12 @@ namespace dxvk {
 
     if (pTexture->GetMapMode() == D3D11_COMMON_TEXTURE_MAP_MODE_DIRECT) {
       auto storage = pTexture->AllocStorage();
+
+      if (unlikely(!storage)) {
+        pMappedResource->pData = nullptr;
+        return E_OUTOFMEMORY;
+      }
+
       auto mapPtr = storage->mapPtr();
 
       EmitCs([

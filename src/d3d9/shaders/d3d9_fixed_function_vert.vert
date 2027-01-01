@@ -289,12 +289,12 @@ float calculateFog(vec4 vPos) {
     }
     float fogFactor;
     if (vertexHasPositionT()) {
-        fogFactor = hasSpecular ? specular.w : 1.0;
+        fogFactor = hasSpecular ? specular.w : 0.0;
     } else {
         switch (fogState.vertexMode) {
             default:
             case D3DFOG_NONE:
-                fogFactor = hasSpecular ? specular.w : 1.0;
+                fogFactor = hasSpecular ? specular.w : 0.0;
                 break;
 
             // (end - d) / (end - start)

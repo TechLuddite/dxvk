@@ -73,11 +73,13 @@ d3d9_dll = shared_library(dxvk_name_prefix+'d3d9', d3d9_src, glsl_generator.proc
 d3d9_dep = declare_dependency(
   link_with           : [ d3d9_dll ],
   include_directories : [ dxvk_include_path ],
+  compile_args        : dxvk_pkg_cflags,
 )
 
 if platform != 'windows'
   pkg.generate(d3d9_dll,
-    filebase: dxvk_pkg_prefix + 'd3d9',
-    subdirs:  'dxvk',
+    filebase:     dxvk_pkg_prefix + 'd3d9',
+    subdirs:      'dxvk',
+    extra_cflags: dxvk_pkg_cflags,
   )
 endif

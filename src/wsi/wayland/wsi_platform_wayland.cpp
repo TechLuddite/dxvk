@@ -90,9 +90,9 @@ namespace dxvk::wsi {
     if (!isWaylandMonitor(hMonitor))
       return false;
 
-    std::wstring name = LR"(\\.\DISPLAY1)"; // default display name on windows
+    std::string_view name = R"(\\.\DISPLAY1)"; // default display name on windows
     std::memset(Name, 0, sizeof(Name));
-    name.copy(Name, name.length(), 0);
+    str::transcodeString(Name, ARRAYSIZE(Name) - 1, name.data(), name.size());
     return true;
   }
 

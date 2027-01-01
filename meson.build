@@ -29,6 +29,7 @@ compiler_args = [
 ]
 
 link_args = []
+dxvk_pkg_cflags = []
 
 if get_option('build_id')
   link_args += [
@@ -172,6 +173,10 @@ else
   endif
   if get_option('native_wayland').allowed()
     compiler_args += ['-DDXVK_WSI_WAYLAND']
+  endif
+  if get_option('native_wchar16')
+    compiler_args += ['-DDXVK_NATIVE_WCHAR16']
+    dxvk_pkg_cflags += ['-DDXVK_NATIVE_WCHAR16']
   endif
   
   dxvk_name_prefix = 'dxvk_'

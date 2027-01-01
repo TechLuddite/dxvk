@@ -93,11 +93,13 @@ d3d11_dll = shared_library(dxvk_name_prefix+'d3d11', dxgi_common_src + d3d11_src
 d3d11_dep = declare_dependency(
   link_with           : [ d3d11_dll ],
   include_directories : [ dxvk_include_path ],
+  compile_args        : dxvk_pkg_cflags,
 )
 
 if platform != 'windows'
   pkg.generate(d3d11_dll,
-    filebase: dxvk_pkg_prefix + 'd3d11',
-    subdirs:  'dxvk',
+    filebase:     dxvk_pkg_prefix + 'd3d11',
+    subdirs:      'dxvk',
+    extra_cflags: dxvk_pkg_cflags,
   )
 endif

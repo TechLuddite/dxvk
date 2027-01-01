@@ -6,6 +6,7 @@
 
 #include "../util/util_win32_compat.h"
 #include "../util/util_shared_res.h"
+#include "../util/util_string.h"
 
 namespace dxvk {
 
@@ -308,13 +309,19 @@ namespace dxvk {
     WCHAR buffer[MAX_PATH];
     UNICODE_STRING name_str;
     if (lpName) {
-        DWORD session, len, name_len = wcslen(lpName);
-
+        DWORD session = 0;
         ProcessIdToSessionId(GetCurrentProcessId(), &session);
-        len = swprintf(buffer, ARRAYSIZE(buffer), L"\\Sessions\\%u\\BaseNamedObjects\\", session);
-        memcpy(buffer + len, lpName, (name_len + 1) * sizeof(WCHAR));
-        name_str.MaximumLength = name_str.Length = (len + name_len) * sizeof(WCHAR);
-        name_str.MaximumLength += sizeof(WCHAR);
+
+        std::string prefix = str::format("\\Sessions\\", session, "\\BaseNamedObjects\\");
+        size_t len = str::transcodeString(buffer, ARRAYSIZE(buffer) - 1, prefix.data(), prefix.size());
+        size_t name_len = str::length(lpName);
+
+        if (len + name_len >= ARRAYSIZE(buffer))
+          return E_INVALIDARG;
+
+        std::memcpy(buffer + len, lpName, (name_len + 1) * sizeof(WCHAR));
+        name_str.Length = USHORT((len + name_len) * sizeof(WCHAR));
+        name_str.MaximumLength = name_str.Length + sizeof(WCHAR);
         name_str.Buffer = buffer;
 
         attr.ObjectName = &name_str;

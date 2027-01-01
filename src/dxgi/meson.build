@@ -37,11 +37,13 @@ dxgi_dll = shared_library(dxvk_name_prefix+'dxgi', dxgi_src, dxgi_res,
 dxgi_dep = declare_dependency(
   link_with           : [ dxgi_dll ],
   include_directories : [ dxvk_include_path ],
+  compile_args        : dxvk_pkg_cflags,
 )
 
 if platform != 'windows'
   pkg.generate(dxgi_dll,
-    filebase: dxvk_pkg_prefix + 'dxgi',
-    subdirs:  'dxvk',
+    filebase:     dxvk_pkg_prefix + 'dxgi',
+    subdirs:      'dxvk',
+    extra_cflags: dxvk_pkg_cflags,
   )
 endif

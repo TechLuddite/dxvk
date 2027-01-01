@@ -36,11 +36,13 @@ d3d8_dll = shared_library(dxvk_name_prefix+'d3d8', d3d8_src, d3d8_res,
 d3d8_dep = declare_dependency(
   link_with           : [ d3d8_dll ],
   include_directories : [ dxvk_include_path ],
+  compile_args        : dxvk_pkg_cflags,
 )
 
 if platform != 'windows'
   pkg.generate(d3d8_dll,
-    filebase: dxvk_pkg_prefix + 'd3d8',
-    subdirs:  'dxvk',
+    filebase:     dxvk_pkg_prefix + 'd3d8',
+    subdirs:      'dxvk',
+    extra_cflags: dxvk_pkg_cflags,
   )
 endif

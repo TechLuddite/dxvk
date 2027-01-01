@@ -9,7 +9,6 @@
 #include "../../util/log/log.h"
 
 #include <string>
-#include <sstream>
 
 namespace dxvk::wsi {
 
@@ -36,13 +35,10 @@ namespace dxvk::wsi {
     if (!isDisplayValid(displayId))
       return false;
 
-    std::wstringstream nameStream;
-    nameStream << LR"(\\.\DISPLAY)" << (displayId + 1);
-
-    std::wstring name = nameStream.str();
+    std::string name = str::format(R"(\\.\DISPLAY)", displayId + 1);
 
     std::memset(Name, 0, sizeof(Name));
-    name.copy(Name, name.length(), 0);
+    str::transcodeString(Name, ARRAYSIZE(Name) - 1, name.data(), name.size());
 
     return true;
   }

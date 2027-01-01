@@ -1559,6 +1559,9 @@ namespace dxvk {
 
     auto storage = image->allocateStorageWithUsage(usage, 0u);
 
+    if (!storage)
+      return false;
+
     DxvkRelocateImageInfo relocateInfo;
     relocateInfo.image = image;
     relocateInfo.storage = storage;
@@ -2458,6 +2461,10 @@ namespace dxvk {
         usageInfo.viewFormats = &format;
 
         auto newStorage = dstImage->allocateStorageWithUsage(usageInfo, 0u);
+
+        if (!newStorage)
+          continue;
+
         auto oldStorage = dstImage->assignStorageWithUsage(std::move(newStorage), usageInfo);
 
         m_descriptorState.dirtyViews(dstImage->getShaderStages());
@@ -9216,7 +9223,12 @@ namespace dxvk {
         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     } else {
-      m_cmd->track(m_specBuffer->assignStorage(m_specBuffer->allocateStorage()));
+      auto storage = m_specBuffer->allocateStorage();
+
+      if (!storage)
+        throw DxvkError("DxvkContext: Failed to allocate spec data buffer", DxvkErrorCode::OutOfMemory);
+
+      m_cmd->track(m_specBuffer->assignStorage(std::move(storage)));
     }
 
     m_cmd->track(m_specBuffer, DxvkAccess::Write);
@@ -10605,7 +10617,12 @@ namespace dxvk {
     }
 
     // Actually allocate and assign new backing storage
-    this->invalidateBuffer(&buffer, buffer.allocateStorage());
+    auto slice = buffer.allocateStorage();
+
+    if (!slice)
+      return DxvkCmdBuffer::ExecBuffer;
+
+    this->invalidateBuffer(&buffer, std::move(slice));
     return cmdBuffer;
   }
 
@@ -10931,7 +10948,12 @@ namespace dxvk {
     VkDeviceSize offset = align(m_scratchOffset, alignment);
 
     if (offset + size > m_scratchBuffer->info().size) {
-      invalidateBuffer(m_scratchBuffer, m_scratchBuffer->allocateStorage());
+      auto storage = m_scratchBuffer->allocateStorage();
+
+      if (!storage)
+        throw DxvkError("DxvkContext: Failed to allocate scratch buffer", DxvkErrorCode::OutOfMemory);
+
+      invalidateBuffer(m_scratchBuffer, std::move(storage));
       m_scratchOffset = 0u;
       offset = 0;
     }

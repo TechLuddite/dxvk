@@ -4,6 +4,11 @@
 
 namespace dxvk {
   
+  enum class DxvkErrorCode {
+    Generic,
+    OutOfMemory,
+  };
+
   /**
    * \brief DXVK error
    * 
@@ -15,16 +20,21 @@ namespace dxvk {
   public:
     
     DxvkError() { }
-    DxvkError(std::string&& message)
-    : m_message(std::move(message)) { }
+    DxvkError(std::string&& message, DxvkErrorCode code = DxvkErrorCode::Generic)
+    : m_message(std::move(message)), m_code(code) { }
     
     const std::string& message() const {
       return m_message;
     }
+
+    DxvkErrorCode code() const {
+      return m_code;
+    }
     
   private:
     
-    std::string m_message;
+    std::string   m_message;
+    DxvkErrorCode m_code = DxvkErrorCode::Generic;
     
   };
   

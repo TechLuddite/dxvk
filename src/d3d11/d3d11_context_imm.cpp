@@ -347,6 +347,12 @@ namespace dxvk {
       // it as the 'new' mapped slice. This assumes that the
       // only way to invalidate a buffer is by mapping it.
       auto bufferSlice = pResource->DiscardSlice(&m_allocationCache);
+
+      if (unlikely(!bufferSlice)) {
+        pMappedResource->pData = nullptr;
+        return E_OUTOFMEMORY;
+      }
+
       pMappedResource->pData      = bufferSlice->mapPtr();
       pMappedResource->RowPitch   = bufferSize;
       pMappedResource->DepthPitch = bufferSize;
@@ -398,33 +404,36 @@ namespace dxvk {
         auto srcPtr = pResource->GetMapPtr();
 
         auto dstSlice = pResource->DiscardSlice(nullptr);
-        auto dstPtr = dstSlice->mapPtr();
 
-        EmitCs([
-          cBuffer      = std::move(buffer),
-          cBufferSlice = std::move(dstSlice)
-        ] (DxvkContext* ctx) mutable {
-          ctx->invalidateBuffer(cBuffer, std::move(cBufferSlice));
-        });
+        if (likely(dstSlice)) {
+          auto dstPtr = dstSlice->mapPtr();
 
-        std::memcpy(dstPtr, srcPtr, bufferSize);
-        pMappedResource->pData      = dstPtr;
-        pMappedResource->RowPitch   = bufferSize;
-        pMappedResource->DepthPitch = bufferSize;
+          EmitCs([
+            cBuffer      = std::move(buffer),
+            cBufferSlice = std::move(dstSlice)
+          ] (DxvkContext* ctx) mutable {
+            ctx->invalidateBuffer(cBuffer, std::move(cBufferSlice));
+          });
 
-        ThrottleDiscard(bufferSize);
-        return S_OK;
-      } else {
-        if (!WaitForResource(*buffer, sequenceNumber, MapType, MapFlags)) {
-          pMappedResource->pData = nullptr;
-          return DXGI_ERROR_WAS_STILL_DRAWING;
+          std::memcpy(dstPtr, srcPtr, bufferSize);
+          pMappedResource->pData      = dstPtr;
+          pMappedResource->RowPitch   = bufferSize;
+          pMappedResource->DepthPitch = bufferSize;
+
+          ThrottleDiscard(bufferSize);
+          return S_OK;
         }
-
-        pMappedResource->pData      = pResource->GetMapPtr();
-        pMappedResource->RowPitch   = bufferSize;
-        pMappedResource->DepthPitch = bufferSize;
-        return S_OK;
       }
+
+      if (!WaitForResource(*buffer, sequenceNumber, MapType, MapFlags)) {
+        pMappedResource->pData = nullptr;
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+      }
+
+      pMappedResource->pData      = pResource->GetMapPtr();
+      pMappedResource->RowPitch   = bufferSize;
+      pMappedResource->DepthPitch = bufferSize;
+      return S_OK;
     }
   }
   
@@ -497,9 +506,17 @@ namespace dxvk {
       Rc<DxvkImage> mappedImage = pResource->GetImage();
 
       if (MapType == D3D11_MAP_WRITE_DISCARD) {
+        auto storage = pResource->DiscardStorage();
+
+        if (unlikely(!storage)) {
+          if (pMappedResource)
+            pMappedResource->pData = nullptr;
+          return E_OUTOFMEMORY;
+        }
+
         EmitCs([
           cImage = std::move(mappedImage),
-          cStorage = pResource->DiscardStorage()
+          cStorage = std::move(storage)
         ] (DxvkContext* ctx) {
           ctx->invalidateImage(cImage, Rc<DxvkResourceAllocation>(cStorage), VK_IMAGE_LAYOUT_PREINITIALIZED);
         });
@@ -585,31 +602,39 @@ namespace dxvk {
         auto srcSlice = pResource->GetMappedSlice(Subresource);
         auto dstSlice = pResource->DiscardSlice(Subresource);
 
-        auto srcPtr = srcSlice->mapPtr();
-        auto dstPtr = dstSlice->mapPtr();
+        if (likely(dstSlice)) {
+          auto srcPtr = srcSlice->mapPtr();
+          auto dstPtr = dstSlice->mapPtr();
 
-        EmitCs([
-          cImageBuffer      = std::move(mappedBuffer),
-          cImageBufferSlice = std::move(dstSlice)
-        ] (DxvkContext* ctx) mutable {
-          ctx->invalidateBuffer(cImageBuffer, std::move(cImageBufferSlice));
-        });
+          EmitCs([
+            cImageBuffer      = std::move(mappedBuffer),
+            cImageBufferSlice = std::move(dstSlice)
+          ] (DxvkContext* ctx) mutable {
+            ctx->invalidateBuffer(cImageBuffer, std::move(cImageBufferSlice));
+          });
 
-        if (doFlags & DoPreserve)
-          std::memcpy(dstPtr, srcPtr, bufferSize);
+          if (doFlags & DoPreserve)
+            std::memcpy(dstPtr, srcPtr, bufferSize);
 
-        ThrottleDiscard(bufferSize);
-      } else {
-        if (doFlags & DoWait) {
-          // We cannot respect DO_NOT_WAIT for buffer-mapped resources since
-          // our internal copies need to be transparent to the application.
-          if (mapMode == D3D11_COMMON_TEXTURE_MAP_MODE_BUFFER)
-            MapFlags &= ~D3D11_MAP_FLAG_DO_NOT_WAIT;
-
-          // Wait for mapped buffer to become available
-          if (!WaitForResource(*mappedBuffer, sequenceNumber, MapType, MapFlags))
-            return DXGI_ERROR_WAS_STILL_DRAWING;
+          ThrottleDiscard(bufferSize);
+        } else if (doFlags & DoPreserve) {
+          doFlags = DoWait;
+        } else {
+          if (pMappedResource)
+            pMappedResource->pData = nullptr;
+          return E_OUTOFMEMORY;
         }
+      }
+
+      if (!(doFlags & DoInvalidate) && (doFlags & DoWait)) {
+        // We cannot respect DO_NOT_WAIT for buffer-mapped resources since
+        // our internal copies need to be transparent to the application.
+        if (mapMode == D3D11_COMMON_TEXTURE_MAP_MODE_BUFFER)
+          MapFlags &= ~D3D11_MAP_FLAG_DO_NOT_WAIT;
+
+        // Wait for mapped buffer to become available
+        if (!WaitForResource(*mappedBuffer, sequenceNumber, MapType, MapFlags))
+          return DXGI_ERROR_WAS_STILL_DRAWING;
       }
     }
 
@@ -747,14 +772,21 @@ namespace dxvk {
 
     if (likely(CopyFlags != D3D11_COPY_NO_OVERWRITE)) {
       auto bufferSlice = pDstBuffer->DiscardSlice(&m_allocationCache);
-      mapPtr = bufferSlice->mapPtr();
 
-      EmitCs([
-        cBuffer      = pDstBuffer->GetBuffer(),
-        cBufferSlice = std::move(bufferSlice)
-      ] (DxvkContext* ctx) mutable {
-        ctx->invalidateBuffer(cBuffer, std::move(cBufferSlice));
-      });
+      if (likely(bufferSlice)) {
+        mapPtr = bufferSlice->mapPtr();
+
+        EmitCs([
+          cBuffer      = pDstBuffer->GetBuffer(),
+          cBufferSlice = std::move(bufferSlice)
+        ] (DxvkContext* ctx) mutable {
+          ctx->invalidateBuffer(cBuffer, std::move(cBufferSlice));
+        });
+      } else {
+        WaitForResource(*pDstBuffer->GetBuffer(),
+          pDstBuffer->GetSequenceNumber(), D3D11_MAP_WRITE, 0);
+        mapPtr = pDstBuffer->GetMapPtr();
+      }
     } else {
       mapPtr = pDstBuffer->GetMapPtr();
     }

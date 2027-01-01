@@ -19,8 +19,9 @@ namespace dxvk::wsi {
         uint32_t* pHeight) {
     SDL_Window* window = fromHwnd(hWindow);
 
-    int32_t w, h;
-    SDL_GetWindowSize(window, &w, &h);
+    int w = 0;
+    int h = 0;
+    SDL_Vulkan_GetDrawableSize(window, &w, &h);
 
     if (pWidth)
       *pWidth = uint32_t(w);
